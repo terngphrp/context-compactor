@@ -1,0 +1,24 @@
+{
+  "name": "context-compactor",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "context-compactor": "./cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "mcp": "node mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1",
+    "js-tiktoken": "1.0.21",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.1"
+  }
+}
