@@ -9,7 +9,7 @@ function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'compactor-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   return (args, input, status = 0) => {
-    const result = spawnSync(process.execPath, [join(import.meta.dirname, 'cli.mjs'), ...args], { cwd, input, env: { ...process.env, CONTEXT_COMPACTOR_DIR: cwd } })
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, '..', 'cli.mjs'), ...args], { cwd, input, env: { ...process.env, CONTEXT_COMPACTOR_DIR: cwd } })
     assert.equal(result.status, status, result.stderr.toString())
     return result.stdout.toString()
   }
@@ -84,14 +84,14 @@ test('agent capture preserves stderr, exit status and the store across directori
   const dir = mkdtempSync(join(tmpdir(), 'agent-run-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const env = { ...process.env, CONTEXT_COMPACTOR_DIR: dir }
-  const tool = join(import.meta.dirname, 'capture.sh')
+  const tool = join(import.meta.dirname, '..', 'capture.sh')
   const result = spawnSync(tool, ['error', process.execPath, '-e',
     'console.log("ready"); console.error("ERROR timeout"); process.exitCode = 17'], { cwd: dir, env })
   assert.equal(result.status, 17)
   assert.match(result.stderr.toString(), /producer=17 compact=0/)
   const saved = JSON.parse(result.stdout)
   assert.equal(saved.preview, 'ERROR timeout\n')
-  const search = spawnSync(process.execPath, [join(import.meta.dirname, 'cli.mjs'),
+  const search = spawnSync(process.execPath, [join(import.meta.dirname, '..', 'cli.mjs'),
     'search', String(saved.source), '--query', 'ready', '--json'], { env })
   assert.equal(JSON.parse(search.stdout).preview, 'ready\n')
 })
@@ -106,7 +106,7 @@ test('when the latest line exactly fills the budget, retain its tail', t => {
 
 test('silent commands preserve their status without inventing a source', () => {
   for (const code of [0, 17]) {
-    const result = spawnSync(join(import.meta.dirname, 'capture.sh'), ['error', 'bash', '-c', 'exit ' + code])
+    const result = spawnSync(join(import.meta.dirname, '..', 'capture.sh'), ['error', 'bash', '-c', 'exit ' + code])
     assert.equal(result.status, code)
     assert.equal(JSON.parse(result.stdout).source, null)
   }
@@ -148,7 +148,7 @@ test('parallel writers deduplicate without changing exact contents', async t => 
   const data = 'ข้อมูล abc\n'.repeat(3000)
   const replies = await Promise.all(Array.from({ length: 8 }, () =>
     new Promise((resolve, reject) => {
-      const child = execFile(process.execPath, [join(import.meta.dirname, 'cli.mjs'), 'compact', '--json'],
+      const child = execFile(process.execPath, [join(import.meta.dirname, '..', 'cli.mjs'), 'compact', '--json'],
         { cwd, env }, (error, stdout) => error ? reject(error) : resolve(stdout))
       child.stdin.end(data)
     })))
@@ -175,7 +175,7 @@ test('keeps long identifiers searchable while preserving CRLF and Unicode', t =>
 test('capture auto routes short command output without saving it', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'cc-auto-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  const result = spawnSync(join(import.meta.dirname, 'capture.sh'), ['--auto', 'error', 'printf', 'ok'],
+  const result = spawnSync(join(import.meta.dirname, '..', 'capture.sh'), ['--auto', 'error', 'printf', 'ok'],
     { cwd, env: { ...process.env, CONTEXT_COMPACTOR_DIR: cwd } })
   assert.equal(result.status, 0)
   assert.deepEqual(JSON.parse(result.stdout), { source: null, matched: null, partial: false, preview: 'ok' })

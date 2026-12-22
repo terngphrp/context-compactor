@@ -2,7 +2,7 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { z } from 'zod'
-import { run } from './core.mjs'
+import { run } from './src/commands.mjs'
 
 const server = new McpServer({ name: 'context-compactor', version: '0.2.0' })
 const session = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional()

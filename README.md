@@ -2,7 +2,7 @@
 
 Store UTF-8 logs locally and give a shell-capable agent a bounded preview. Requires Node.js 24 with SQLite FTS5. The optional capture wrapper uses Bash. Run `npm ci` for the MCP server, token counting and integration tests. The byte-only CLI works with Node alone.
 
-See [runnable use cases](USE_CASES.md) and [agent instructions](AGENTS.md).
+See [runnable use cases](docs/use-cases.md) and [agent instructions](AGENTS.md).
 
 ```sh
 printf 'start\nerror timeout\n' | node cli.mjs compact --query timeout --json
@@ -44,7 +44,7 @@ Use `--tokens 256` on compact, auto or search to constrain the entire preview wi
 
 ## MCP over stdio
 
-Start `node /absolute/path/to/mcp.mjs` from an MCP client with an explicit writable store. An example client entry is in [mcp.example.json](mcp.example.json). Replace both paths. The client launches the process and handles the stdio handshake.
+Start `node /absolute/path/to/mcp.mjs` from an MCP client with an explicit writable store. An example client entry is in [mcp.example.json](docs/mcp.example.json). Replace both paths. The client launches the process and handles the stdio handshake.
 
 | Tool | Arguments |
 | --- | --- |

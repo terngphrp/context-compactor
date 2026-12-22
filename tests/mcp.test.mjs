@@ -15,7 +15,7 @@ test('MCP and CLI share indexed evidence and checkpoints across restarts', { tim
   const connect = async () => {
     const client = new Client({ name: 'integration', version: '1' })
     await client.connect(new StdioClientTransport({
-      command: process.execPath, args: [join(import.meta.dirname, 'mcp.mjs')], cwd, env
+      command: process.execPath, args: [join(import.meta.dirname, '..', 'mcp.mjs')], cwd, env
     }))
     return client
   }
@@ -52,7 +52,7 @@ test('MCP and CLI share indexed evidence and checkpoints across restarts', { tim
     assert.equal(read.partial, true)
     assert.match(read.preview, /ทดสอบ/)
     assert.ok(getEncoding('o200k_base').encode(JSON.stringify(read) + '\n').length <= 64)
-    const cli = spawnSync(process.execPath, [join(import.meta.dirname, 'cli.mjs'), 'show', '1'], { cwd, env })
+    const cli = spawnSync(process.execPath, [join(import.meta.dirname, '..', 'cli.mjs'), 'show', '1'], { cwd, env })
     assert.equal(cli.stdout.toString(), text)
   } finally {
     await client.close()
