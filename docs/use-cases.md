@@ -74,3 +74,7 @@ node "$tool/cli.mjs" search "$id" --query job42 --tokens 128 --json
 ```
 
 คำสั่งแรกคืน `ok` โดยไม่บันทึก คำสั่งถัดไปเก็บ log ยาวไว้ใน session และคืนเฉพาะผลค้น ถ้าส่ง log เดิมซ้ำจะได้ ID เดิม เมื่อเปิด agent ใหม่ให้เรียก MCP `resume` ด้วย session เดิม แล้วใช้ `search` ตาม ID ที่คืนมา หากอยากเก็บ output สั้นไว้ค้นภายหลัง ให้เอา `--auto` ออก
+
+## 5. ตรวจ security log รายวัน
+
+ดู [Blue Team demo](blue-team.md) สำหรับข้อมูลจำลอง 3 วัน วิธีวัด token และเคสที่การค้นเฉพาะ severity พลาด

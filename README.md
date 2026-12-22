@@ -1,61 +1,77 @@
 # Context Compactor
 
-Store UTF-8 logs locally and give a shell-capable agent a bounded preview. Requires Node.js 24 with SQLite FTS5. The optional capture wrapper uses Bash. Run `npm ci` for the MCP server, token counting and integration tests. The byte-only CLI works with Node alone.
+![Context Compactor — Keep logs local. Give agents the relevant lines.](docs/banner.svg)
 
-See [runnable use cases](docs/use-cases.md) and [agent instructions](AGENTS.md).
+[**Quick start**](#quick-start) · [**Blue Team demo**](#what-would-a-daily-security-review-cost-in-tokens) · [**MCP setup**](#connect-an-agent) · [**CLI reference**](docs/reference.md) · [**ตัวอย่างภาษาไทย**](docs/use-cases.md)
+
+A command fails overnight. Your agent needs the error, the events that led up to it, and a way to check the original log. Context Compactor saves UTF-8 output in local SQLite and returns a searchable source ID with a short preview.
+
+## Quick start
+
+Use Node.js 24 with SQLite FTS5. The first demo needs Bash and awk. It runs without installing packages.
 
 ```sh
-printf 'start\nerror timeout\n' | node cli.mjs compact --query timeout --json
-node --test
+git clone https://github.com/terngphrp/context-compactor.git
+cd context-compactor
+./examples/log-triage.sh
 ```
 
-| Command | Behavior |
+The demo creates **10,005 synthetic lines** in a temporary directory. It finds a checkout failure between two blocks of healthy probes. The first JSON reply is 121 bytes.
+
+```json
+{"source":1,"matched":true,"partial":false,"preview":"09:42:05 ERROR trace=ck781 checkout status=504 elapsed_ms=5000\n"}
+```
+
+Run the follow-up command printed by the demo. Searching for `ck781` reveals **two inventory timeouts** before the 504. A card decline belongs to a different request. The trace narrows the investigation, but it doesn't explain why inventory was slow.
+
+## What would a daily security review cost in tokens?
+
+```sh
+npm ci
+node examples/blue-team.mjs
+```
+
+The demo replays **three synthetic days** with one event per minute. It runs the real index, retrieves cases, checks yesterday's IDs and writes a checkpoint. Each day has its own source in the same session.
+
+| Day | Full log | Tool replies | Evidence returned |
+| --- | ---: | ---: | --- |
+| Dec 1 | 33,125 | 53 | No new review flags |
+| Dec 2 | 33,158 | 286 | Endpoint quarantine pending and a six-minute audit collection gap |
+| Dec 3 | 33,140 | 242 | Overdue access approval and yesterday's quarantine closure |
+| **Total** | **99,423** | **581** | **3 of 3 seeded review cases retrieved** |
+
+**99.42% fewer input tokens in this fixture.** Counts use `o200k_base` on the raw logs and the workflow's JSON replies. This measures retrieval, not a model's ability to detect incidents. It excludes prompts, tool calls, protocol framing and generated answers. [Read the method and limitations →](docs/blue-team.md)
+
+> [!WARNING]
+> A severity-only search missed the medium-priority access review. Adding the explicit `review` tag recovered it. An empty result only tells you what matched your query.
+
+## Use your own logs
+
+```sh
+export CONTEXT_COMPACTOR_SESSION=build_1
+./capture.sh 'error timeout' npm test
+```
+
+The wrapper merges stdout and stderr, prints a JSON preview and reports both exit codes on stderr. Use the **producer's exit code** to decide whether the command passed. A line such as `fail 0` still matches `fail`.
+
+| Task | Command |
 | --- | --- |
-| `node cli.mjs compact [--query WORDS] [--bytes N] [--json]` | Save stdin. Preview the tail by default, or rank matching parts. |
-| `node cli.mjs auto [--query WORDS] [--bytes N] [--json]` | Return the full output without saving when it fits. Otherwise index it like compact. |
-| `node cli.mjs search ID --query WORDS [--bytes N] [--json]` | Search one source in the current store. |
-| `node cli.mjs show ID` | Stream exact original bytes without a header or cap. |
-| `node cli.mjs checkpoint "next step"` | Replace the current session note (2,048 UTF-8 bytes). |
-| `node cli.mjs resume` | Return the note and up to eight most recently saved distinct source IDs. |
-| `./capture.sh [--auto] QUERY COMMAND [ARG ...]` | Save combined command output and emit a JSON preview up to 2,048 bytes. |
+| Keep the full log and rank matching lines | `node cli.mjs compact --query timeout --json < build.log` |
+| Skip storage when the complete reply fits | `./capture.sh --auto error npm test` |
+| Follow a trace within a token budget | `node cli.mjs search "$id" --query ck781 --tokens 128 --json` |
+| Compare the original bytes locally | `node cli.mjs show "$id" \| cmp - build.log` |
+| Leave a note for the next session | `node cli.mjs checkpoint "Check inventory latency for ck781"` |
+| Recover the note and recent IDs | `node cli.mjs resume` |
 
-## Agent output
+Set `id` to the returned `source`. IDs belong to a specific store and session. Identical captures in one session reuse the same ID.
 
-Each JSON reply includes a numeric `source`, `preview` text, `matched` and `partial`. A query miss gives `matched=false` and empty text. Tail mode gives `matched=null`. Silent JSON ingestion returns a null source without saving anything. Plain mode rejects empty input.
+## Connect an agent
 
-`partial=true` means some candidate text was omitted due to clipping or the 1,000-part limit. For a query this concerns the matching parts only. A preview may add line breaks and ellipses. The default 4,096-byte limit covers all stdout including JSON escaping and the final newline. Minimums are 64 bytes for text and 128 for JSON.
+Run `npm ci`, then copy the [MCP client example](docs/mcp.example.json) into your client's configuration. Replace both absolute paths. Give the shell and MCP server the same `CONTEXT_COMPACTOR_DIR` and `CONTEXT_COMPACTOR_SESSION`.
 
-The wrapper reports producer and compact exit codes on stderr. It returns the producer code if capture succeeded, otherwise the compact code. Node may also emit an experimental SQLite warning on stderr.
+The stdio server exposes **compact**, **search**, **checkpoint** and **resume**. It never runs shell commands. Capture large logs in the shell first so the agent can query them without pasting them into chat.
 
-## Scope and limitations
+> [!IMPORTANT]
+> Captures persist in plaintext until removed. Use a private store and redact secrets before ingestion. Inputs must be valid UTF-8, at most 32 MiB, with no NUL bytes.
 
-- The default session store is `.context-compactor/store.sqlite` under the working directory. Set `CONTEXT_COMPACTOR_DIR` to pin a directory across commands. IDs are local to that store. Full inputs persist in plaintext. Exclude the directory from version control and avoid sensitive inputs.
-- Input is buffered in decoded blocks before the write transaction. Maximum 32 MiB, valid UTF-8, no NUL bytes.
-- FTS5 BM25 ranks matches for any of up to 32 distinct words. Statistics span the store. Thai search uses tokens without dictionary segmentation.
-- Long lines split near 1,024 UTF-16 units, preserving ordinary word boundaries and line endings where possible. An individual identifier can extend a part up to 4,096 UTF-16 units plus its line ending. Longer tokens may split. Re-ingest older logs to benefit from the new boundaries.
-
-## Routing and memory
-
-Use `--session build_1` on any command or set `CONTEXT_COMPACTOR_SESSION`. Names accept 1–64 ASCII letters, digits, underscores or hyphens. Each named session has a separate SQLite file. IDs are meaningful only with their store and session. Sessions organize data within a trusted local environment. They provide no user access controls.
-
-A repeated byte-identical capture in one session reuses its source ID and updates recency. Older databases remain readable. Data saved before version 0.2 has no fingerprint until re-ingested. Checkpoints are explicit, last write wins. The tool does not read chat history.
-
-Use `--tokens 256` on compact, auto or search to constrain the entire preview with the o200k_base tokenizer in addition to the byte limit. Minimum 64 tokens. The preview may leave room unused. MCP framing, stderr and prompts are outside this limit. Auto skips storage and filtering for a fitting reply, including when a query was provided. A null source with nonempty text means direct output. Use compact for guaranteed retention of nonempty inputs.
-
-## MCP over stdio
-
-Start `node /absolute/path/to/mcp.mjs` from an MCP client with an explicit writable store. An example client entry is in [mcp.example.json](docs/mcp.example.json). Replace both paths. The client launches the process and handles the stdio handshake.
-
-| Tool | Arguments |
-| --- | --- |
-| compact | text, optional auto, query, bytes, tokens, session |
-| search | source, query, optional bytes, tokens, session |
-| checkpoint | note, optional session |
-| resume | optional session |
-
-The response text contains JSON. MCP previews accept 128–65,536 bytes and optionally 64–16,384 tokens. For command logs use the shell wrapper first so raw logs stay outside the model context. The server accepts supplied text and never launches shell commands. The client must explicitly invoke the tools. No global hooks are installed.
-
-## Performance caveats
-
-- The index stores one row per part. In a single local synthetic run, 1 MiB of two-byte lines produced a 12.1 MiB database in 422 ms. The same input size in 1,024-byte lines produced 1.7 MiB in 16 ms. Both repeated captures took about 4 ms. These measurements include opening a fresh store and indexing in an already running Node process. Content and line counts differed.
-- Captures buffer input before committing. SQLite indexing and tokenization are synchronous and can delay other requests on the same server. The store has no automatic expiry. Monitor disk use for long sessions.
+[Agent workflow](AGENTS.md) · [Limits and performance](docs/reference.md#performance-caveats) · [Run the tests](tests) with `npm test` · [MIT](LICENSE)
